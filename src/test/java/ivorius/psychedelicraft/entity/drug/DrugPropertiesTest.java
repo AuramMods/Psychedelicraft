@@ -1,6 +1,7 @@
 package ivorius.psychedelicraft.entity.drug;
 
 import ivorius.psychedelicraft.entity.drug.influence.DrugInfluence;
+import net.minecraftforge.common.util.LazyOptional;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
@@ -35,5 +36,22 @@ public class DrugPropertiesTest {
             }
             assertEquals(doses / 4F, peak, 0.003F);
         }
+    }
+
+    @Test
+    public void mobTargetingTreatsAMissingOrInvalidatedCapabilityAsNoAvoidance() {
+        assertEquals(0F, DrugEvents.mobAvoidanceChance(LazyOptional.empty()), 0F);
+
+        DrugCapability provider = new DrugCapability();
+        var capability = provider.getCapability(DrugCapability.TYPE, null);
+        var properties = capability.orElseThrow(AssertionError::new);
+        properties.addToDrug(DrugType.BROWN_SHROOMS, 1);
+        properties.tick(1);
+        float activeChance = properties.getModifier(Drug::mobAvoidanceChance);
+        assertTrue(activeChance > 0F);
+        assertEquals(activeChance, DrugEvents.mobAvoidanceChance(capability), 0F);
+
+        provider.invalidate();
+        assertEquals(0F, DrugEvents.mobAvoidanceChance(capability), 0F);
     }
 }

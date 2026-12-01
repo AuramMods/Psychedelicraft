@@ -11,6 +11,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.common.ForgeMod;
+import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -91,7 +92,7 @@ public final class DrugEvents {
     @SubscribeEvent
     public static void target(LivingChangeTargetEvent event) {
         if (event.getEntity().level().isClientSide || !(event.getNewTarget() instanceof Player player)) return;
-        float chance = DrugCapability.get(player).getModifier(Drug::mobAvoidanceChance);
+        float chance = mobAvoidanceChance(player.getCapability(DrugCapability.TYPE));
         boolean sameTarget = event.getEntity() instanceof Mob mob && mob.getTarget() == player;
         if (chance >= 1 || (!sameTarget && chance > 0 && event.getEntity().getRandom().nextFloat() < chance)) event.setNewTarget(null);
     }
@@ -99,7 +100,12 @@ public final class DrugEvents {
     @SubscribeEvent
     public static void mobTick(LivingEvent.LivingTickEvent event) {
         if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide && mob.getTarget() instanceof Player player
-                && DrugCapability.get(player).getModifier(Drug::mobAvoidanceChance) >= 1) mob.setTarget(null);
+                && mobAvoidanceChance(player.getCapability(DrugCapability.TYPE)) >= 1) mob.setTarget(null);
+    }
+
+    static float mobAvoidanceChance(LazyOptional<DrugProperties> capability) {
+        // A mob can still reference the old player after Forge invalidates their capabilities on respawn.
+        return capability.map(properties -> properties.getModifier(Drug::mobAvoidanceChance)).orElse(0F);
     }
 
     @SubscribeEvent
