@@ -8,7 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** Uniform locations owned by one renderer program. Set values only while it is bound. */
-public final class GeometryProgram {
+public final class GeometryProgram implements GeometryEffects.UniformValues {
     private final int program;
     private final Map<String, Integer> locations = new HashMap<>();
 
@@ -17,7 +17,11 @@ public final class GeometryProgram {
     }
 
     private int location(String name) {
-        return locations.computeIfAbsent(name, uniform -> GL20.glGetUniformLocation(program, uniform));
+        Integer cached = locations.get(name);
+        if (cached != null) return cached;
+        int location = GL20.glGetUniformLocation(program, name);
+        locations.put(name, location);
+        return location;
     }
 
     boolean hasGeometry() {
@@ -28,15 +32,22 @@ public final class GeometryProgram {
         return location(name) >= 0;
     }
 
-    void set(String name, float... values) {
+    @Override
+    public void set(String name, float value) {
         int location = location(name);
-        if (location < 0) return;
-        switch (values.length) {
-            case 1 -> GL20.glUniform1f(location, values[0]);
-            case 3 -> GL20.glUniform3f(location, values[0], values[1], values[2]);
-            case 4 -> GL20.glUniform4f(location, values[0], values[1], values[2], values[3]);
-            default -> throw new IllegalArgumentException(name);
-        }
+        if (location >= 0) GL20.glUniform1f(location, value);
+    }
+
+    @Override
+    public void set(String name, float x, float y, float z) {
+        int location = location(name);
+        if (location >= 0) GL20.glUniform3f(location, x, y, z);
+    }
+
+    @Override
+    public void set(String name, float x, float y, float z, float w) {
+        int location = location(name);
+        if (location >= 0) GL20.glUniform4f(location, x, y, z, w);
     }
 
     void setMatrix(String name, Matrix4f value) {
