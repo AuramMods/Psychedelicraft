@@ -161,7 +161,7 @@ public final class GeometryEffects {
         if(Uniform.glGetUniformLocation(shader.getId(),name)!=-1&&uniforms.stream().noneMatch(uniform->uniform.getName().equals(name)))uniforms.add(new Uniform(name,type,count,shader));
     }
     public static void apply(ShaderInstance shader){
-        boolean useAtlas = applyValues(shader.getName(), (name, values) -> set(shader, name, values), true);
+        boolean useAtlas = applyValues(shader.getName(), new ShaderUniformValues(shader), true);
         shader.safeGetUniform("PS_ViewToWorld").set(viewToWorld);
         shader.safeGetUniform("PS_WorldToClip").set(worldToClip);
         shader.setSampler("PS_SurfaceFractalSampler", useAtlas
@@ -171,7 +171,7 @@ public final class GeometryEffects {
 
     public static void applyTerrain(GeometryProgram program) {
         if (!program.hasGeometry()) return;
-        applyValues("terrain", program::set, true);
+        applyValues("terrain", program, true);
         program.setMatrix("PS_ViewToWorld", viewToWorld);
         program.setMatrix("PS_WorldToClip", worldToClip);
         program.setMatrix("PS_ClipToWorld", clipToWorld);
@@ -190,7 +190,7 @@ public final class GeometryEffects {
                         drawsIrisEndSurface() ? "rendertype_end_portal" : shaderName;
                 default -> shaderName;
             };
-            applyValues(material, program::set, program.hasUniform(IRIS_BLOCK_ATLAS));
+            applyValues(material, program, program.hasUniform(IRIS_BLOCK_ATLAS));
             program.setMatrix("PS_ViewToWorld", viewToWorld);
             program.setMatrix("PS_WorldToClip", worldToClip);
         } else {
@@ -210,8 +210,27 @@ public final class GeometryEffects {
         return Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getId();
     }
 
-    private interface UniformValues {
-        void set(String name, float... values);
+    interface UniformValues {
+        void set(String name, float value);
+        void set(String name, float x, float y, float z);
+        void set(String name, float x, float y, float z, float w);
+    }
+
+    private record ShaderUniformValues(ShaderInstance shader) implements UniformValues {
+        @Override
+        public void set(String name, float value) {
+            shader.safeGetUniform(name).set(value);
+        }
+
+        @Override
+        public void set(String name, float x, float y, float z) {
+            shader.safeGetUniform(name).set(x, y, z);
+        }
+
+        @Override
+        public void set(String name, float x, float y, float z, float w) {
+            shader.safeGetUniform(name).set(x, y, z, w);
+        }
     }
 
     private static boolean applyValues(String name, UniformValues uniforms, boolean atlas) {
@@ -251,5 +270,4 @@ public final class GeometryEffects {
         }
         return surface&&h.strength(Effect.SURFACE_FRACTALS)>0;
     }
-    private static void set(ShaderInstance shader,String name,float... values){AbstractUniform u=shader.safeGetUniform(name);switch(values.length){case 1->u.set(values[0]);case 3->u.set(values[0],values[1],values[2]);case 4->u.set(values[0],values[1],values[2],values[3]);default->throw new IllegalArgumentException(name);}}
 }
